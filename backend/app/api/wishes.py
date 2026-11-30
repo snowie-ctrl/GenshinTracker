@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from app.config import APP_VERSION, WISH_HISTORY_PAGE_SIZE, WISH_UPLOAD_MAX_BYTES
@@ -12,15 +12,20 @@ from app.db.models import GameBanner, GameCharacter, GameWeapon, Wish, WishChart
 from app.servertime import offset_hours
 from app.settings.envfile import read_env
 from app.timeutil import iso, utcnow
+from app.wishes.authkey import parse_wish_link
 from app.wishes.importer import ImportBusy
 from app.wishes.analysis import analyze, load_items, load_phases
 from app.wishes.pity import PoolResult, PullView, banner_windows, summarize
 from app.wishes.stats import banner_timeline, overall_stats, pool_stats
-from app.wishes.types import NEEDS_UID, POOLS
+from app.wishes.types import NEEDS_UID, POOLS, ImportFailed
 from app.wishes.uigf import build_uigf
 
 router = APIRouter()
 BUSY = "Another import is running."
+
+
+class LinkIn(BaseModel):
+    url: str = Field(max_length=20000)
 
 
 class ChartIn(BaseModel):
@@ -62,6 +67,18 @@ def pity_lines(results: dict[str, PoolResult]) -> list[dict]:
 async def import_game(ctx: AppContext = Depends(get_ctx)) -> dict:
     try:
         return {"import_id": await ctx.wishes.start_game()}
+    except ImportBusy:
+        raise HTTPException(409, BUSY) from None
+
+
+@router.post("/wishes/import/link")
+async def import_link(body: LinkIn, ctx: AppContext = Depends(get_ctx)) -> dict:
+    try:
+        link = parse_wish_link(body.url, utcnow())
+    except ImportFailed as e:
+        raise HTTPException(400, e.message) from None
+    try:
+        return {"import_id": await ctx.wishes.start_link(link)}
     except ImportBusy:
         raise HTTPException(409, BUSY) from None
 

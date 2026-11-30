@@ -84,6 +84,18 @@ class WishImporter:
         self._task = asyncio.create_task(self._run(import_id, "game", self._prepare_game, self._read_game))
         return import_id
 
+    async def start_link(self, link: WishLink) -> int:
+        """Import with a wish link the user pasted (the server can't read the game cache on their PC)."""
+        if self._busy:
+            raise ImportBusy()
+        import_id = self._begin("game")
+
+        async def prepare() -> WishLink:
+            return link
+
+        self._task = asyncio.create_task(self._run(import_id, "game", prepare, self._read_game))
+        return import_id
+
     async def import_file(self, filename: str, content: bytes) -> dict:
         if self._busy:
             raise ImportBusy()

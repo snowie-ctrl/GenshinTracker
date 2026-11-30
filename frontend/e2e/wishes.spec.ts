@@ -46,3 +46,19 @@ test('dashboard shows pity on the live character banner', async ({ page }) => {
 	await page.goto('/');
 	await expect(page.getByTestId('dash-banners')).toContainText('Pity 2/90 · 50/50');
 });
+
+test('paste wish link panel explains the script and rejects a bad link', async ({ page }) => {
+	await page.goto('/wishes');
+	await page.getByRole('button', { name: 'Paste wish link' }).click();
+	const panel = page.getByTestId('paste-link');
+	await expect(panel.getByRole('link', { name: 'copy-wish-link.ps1' })).toHaveAttribute('href', '/copy-wish-link.ps1');
+	const input = panel.getByLabel('Wish history link');
+	await expect(input).toHaveAttribute('type', 'password');
+	await expect(panel.getByRole('button', { name: 'Import' })).toBeDisabled();
+	await input.fill('not a link');
+	await panel.getByRole('button', { name: 'Import' }).click();
+	await expect(page.getByRole('alert')).toContainText("doesn't look like a wish history link");
+	const script = await page.request.get('/copy-wish-link.ps1');
+	expect(script.ok()).toBeTruthy();
+	expect(await script.text()).toContain('Set-Clipboard');
+});

@@ -98,3 +98,19 @@ def test_unreadable_cache_dir_is_not_found(tmp_path, monkeypatch):
     with pytest.raises(ImportFailed) as e:
         ak.find_data_2(str(game_dir), tmp_path / "nowhere")
     assert e.value.message == ak.CACHE_NOT_FOUND
+
+
+def test_parse_pasted_link():
+    from datetime import datetime
+    now = datetime(2026, 1, 1, 12)
+    link = ak.parse_wish_link(f"  {wish_url()}#/log \n", now)
+    assert link.authkey == FAKE_AUTHKEY and link.region == "os_euro" and link.cached_at == now
+
+
+@pytest.mark.parametrize("text", ["", "hello", "https://example.com/?region=os_euro", "authkey=",
+                                  "https://x/?authkey=&region=os_euro"])
+def test_parse_pasted_link_rejects_text_without_an_authkey(text):
+    from datetime import datetime
+    with pytest.raises(ImportFailed) as e:
+        ak.parse_wish_link(text, datetime(2026, 1, 1))
+    assert e.value.message == ak.BAD_LINK

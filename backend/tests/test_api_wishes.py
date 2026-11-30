@@ -166,3 +166,54 @@ def test_no_wish_endpoint_leaks_the_authkey(paths, caplog, tmp_path):
         f.read_bytes().decode("latin-1") for f in paths.wish_backups.glob("tracker-*.db")]
     for text in [*bodies, caplog.text, *files, *dbs]:
         assert "SECRET-AUTHKEY" not in text and "authkey=" not in text
+
+
+def test_link_import(paths):
+    write_env(paths)
+    seen = []
+
+    def factory(link):
+        seen.append(link.authkey)
+        return FakeGachaApi(game_rows()).page
+
+    with make_client(paths, wish_link_reader=lambda gp: fake_link(), wish_page_factory=factory) as client:
+        seed_game(client.app.state.ctx.session_factory)
+        assert client.post("/api/wishes/import/link", json={"url": wish_url()}).status_code == 200
+        st = wait_import(client)
+        assert st["last"]["ok"] is True and st["last"]["added"] == 61 and st["last"]["source"] == "game"
+        assert seen == [FAKE_AUTHKEY]
+
+
+def test_link_import_validation(paths):
+    write_env(paths)
+    with client_with(paths) as client:
+        r = client.post("/api/wishes/import/link", json={"url": "not a link"})
+        assert r.status_code == 400 and r.json()["detail"] == ak.BAD_LINK
+        assert client.post("/api/wishes/import/link", json={"url": "x" * 20001}).status_code == 422
+
+
+def test_link_import_does_not_leak_the_authkey(paths, caplog):
+    caplog.set_level(logging.DEBUG)
+    write_env(paths)
+    attempts = {"n": 0}
+    good = FakeGachaApi(game_rows())
+
+    def factory(link):
+        attempts["n"] += 1
+        if attempts["n"] == 1:
+            async def broken(gacha_type, end_id):
+                raise RuntimeError(f"GET {wish_url()} failed")
+            return broken
+        return good.page
+
+    with make_client(paths, wish_link_reader=lambda gp: fake_link(), wish_page_factory=factory) as client:
+        bodies = []
+        for _ in range(2):
+            bodies.append(client.post("/api/wishes/import/link", json={"url": wish_url()}).text)
+            bodies.append(json.dumps(wait_import(client)))
+        bodies.append(client.post("/api/wishes/import/link", json={"url": "SECRET-AUTHKEY only"}).text)
+        bodies += [client.get(p).text for p in ("/api/wishes/summary", "/api/wishes", "/api/wishes/export")]
+    dbs = [paths.db_file.read_bytes().decode("latin-1")] + [
+        f.read_bytes().decode("latin-1") for f in paths.wish_backups.glob("tracker-*.db")]
+    for text in [*bodies, caplog.text, *dbs]:
+        assert "SECRET-AUTHKEY" not in text and "authkey=" not in text

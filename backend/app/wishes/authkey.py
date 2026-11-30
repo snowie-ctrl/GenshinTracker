@@ -16,6 +16,7 @@ from app.wishes.types import ImportFailed
 CACHE_NOT_FOUND = "Couldn't find the game's web cache. Set the game install path in Settings."
 CACHE_LOCKED = "Close Genshin Impact and try again."
 NO_WISH_LINK = "Open Wish History in-game once, then press Import again."
+BAD_LINK = "That doesn't look like a wish history link. Copy it again with the script and paste the whole link."
 
 DATA_DIR_NAMES = ("GenshinImpact_Data", "YuanShen_Data")
 LOG_DIRS = [(company, game) for company in ("miHoYo", "HoYoverse", "Cognosphere")
@@ -141,6 +142,17 @@ def read_wish_link(data_2: Path) -> WishLink:
     return WishLink(authkey=urllib.parse.unquote(key.group(1)),
                     region=region.group(1) if region else None,
                     cached_at=datetime.fromtimestamp(mtime, timezone.utc).replace(tzinfo=None))
+
+
+def parse_wish_link(text: str, now: datetime) -> WishLink:
+    """A wish-history link the user pasted (copied from the game cache on their PC). Only the authkey and
+    region are kept; the link's host is never contacted, so any pasted URL is safe to accept."""
+    key = AUTHKEY_RE.search(text.strip())
+    authkey = urllib.parse.unquote(key.group(1)).strip() if key else ""
+    if not authkey:
+        raise ImportFailed(BAD_LINK)
+    region = REGION_RE.search(text)
+    return WishLink(authkey=authkey, region=region.group(1) if region else None, cached_at=now)
 
 
 def load_wish_link(game_path: str, locallow: Path) -> WishLink:

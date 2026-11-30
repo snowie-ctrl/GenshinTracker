@@ -92,6 +92,25 @@
 		}
 	}
 
+	let showPaste = $state(false);
+	let link = $state('');
+
+	async function importLink(e: SubmitEvent) {
+		e.preventDefault();
+		const url = link.trim();
+		if (!url) return;
+		toast = null;
+		try {
+			await api.importLink(url);
+			link = '';
+			showPaste = false;
+			status = { running: true, last: status?.last ?? null };
+			await poll();
+		} catch (err) {
+			toast = errorMessage(err);
+		}
+	}
+
 	async function upload(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0];
@@ -158,6 +177,9 @@
 	<button type="button" class="primary" onclick={importGame} disabled={running}>
 		{running ? 'Importing…' : 'Import from game'}
 	</button>
+	<button type="button" onclick={() => (showPaste = !showPaste)} disabled={running} aria-expanded={showPaste}>
+		Paste wish link
+	</button>
 	<label class="upload">
 		<span>Upload file</span>
 		<input type="file" accept=".json,.xlsx" onchange={upload} disabled={running} />
@@ -171,6 +193,24 @@
 	</span>
 </section>
 
+{#if showPaste}
+	<section class="panel paste" data-testid="paste-link">
+		<p>Running Ad Astra on a server? It can't read the game's cache on your PC, so copy the link on your PC instead:</p>
+		<ol>
+			<li>Open Wish History in-game once (any banner).</li>
+			<li>Download <a href="/copy-wish-link.ps1" download>copy-wish-link.ps1</a> and run it in PowerShell:
+				<code>powershell -ExecutionPolicy Bypass -File copy-wish-link.ps1</code>.
+				It copies the link to your clipboard without showing it.</li>
+			<li>Paste the link here and press <em>Import</em>. It is used once and never stored.</li>
+		</ol>
+		<form onsubmit={importLink}>
+			<input type="password" autocomplete="off" spellcheck="false" placeholder="Paste the wish history link"
+				aria-label="Wish history link" bind:value={link} />
+			<button type="submit" class="primary" disabled={running || !link.trim()}>Import</button>
+		</form>
+	</section>
+{/if}
+
 {#if data}
 	{#if !data.banners_available && data.pools.length}
 		<p class="muted">Banner data isn't downloaded yet, so 50/50 results show as Unknown until game data refreshes.</p>
@@ -179,7 +219,7 @@
 		<section class="panel empty">
 			<h2>No wishes yet</h2>
 			<ol>
-				<li><strong>From the game:</strong> open Wish History in-game once (any banner), then press <em>Import from game</em>. Close the game first if the import says the cache is locked.</li>
+				<li><strong>From the game:</strong> open Wish History in-game once (any banner), then press <em>Import from game</em>. Close the game first if the import says the cache is locked. If Ad Astra runs on another computer, use <em>Paste wish link</em> instead.</li>
 				<li><strong>From paimon.moe:</strong> Settings → Export data (the .json backup) or Export to Excel (.xlsx), then <em>Upload file</em>.</li>
 				<li><strong>From another tracker:</strong> export UIGF JSON, then <em>Upload file</em>.</li>
 			</ol>
@@ -287,6 +327,11 @@
 	.header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 	.upload { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
 	.upload input { max-width: 220px; }
+	.paste ol { margin: 0 0 10px; padding-left: 20px; display: grid; gap: 6px; }
+	.paste p { margin: 0 0 8px; }
+	.paste form { display: flex; gap: 8px; }
+	.paste input { flex: 1; min-width: 0; }
+	.paste code { user-select: all; }
 	.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; margin: 12px 0; }
 	.pills { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
 	.row { display: grid; gap: 12px; margin-bottom: 12px; }

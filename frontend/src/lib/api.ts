@@ -79,6 +79,7 @@ export const api = {
 	wishHistory: (f: HistoryFilters, page: number) => request<HistoryPage>('GET', `/wishes?${historyQuery(f, page)}`),
 	importStatus: () => request<ImportStatus>('GET', '/wishes/import/status'),
 	importGame: () => request<{ import_id: number }>('POST', '/wishes/import/game'),
+	importLink: (url: string) => request<{ import_id: number }>('POST', '/wishes/import/link', { url }),
 	uploadWishes: (file: File) => upload<ImportStatus>('/wishes/import/file', file),
 	setChart: (pool: Pool, item_id: number | null) => request<PoolSummary>('PUT', `/wishes/chart/${pool}`, { item_id }),
 	cacheStatus: () => request<CacheStatus>('GET', '/wishes/cache-status'),
