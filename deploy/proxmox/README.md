@@ -75,7 +75,8 @@ service.
   host, then copy it from there.
 - A Proxmox backup job (`vzdump <CTID>`) for the whole container covers the code, `.env` and the database too.
 
-## What doesn't work on a server
+## Wish import from the game
 
-**Wishes → Import from game** reads the wish link from the game's cache on the PC that runs Genshin, so it can't work
-here. Use **Upload file** with a paimon.moe or UIGF export instead.
+**Wishes → Import from game** reads the wish link from the game's cache, which only exists on the PC that runs
+Genshin. On the server use **Wishes → Paste wish link** instead: run the `copy-wish-link.ps1` script it offers on
+your PC, then paste the link it copies.
